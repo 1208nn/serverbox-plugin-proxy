@@ -1,3 +1,6 @@
+# Localization catalog for `shy.proxy`.
+# Loaded at compile time by `sbm_plugin_sdk::define_l10n!("l10n.toml")`.
+
 [card]
 en = "Reverse proxy"
 zh = "反向代理"
