@@ -1,0 +1,40 @@
+{
+  "publisher": "shy",
+  "name": "proxy",
+  "version": "0.1.0",
+  "api": 2,
+  "kind": "wasm",
+  "title": {
+    "en": "Reverse proxy",
+    "zh": "反向代理",
+    "zh-TW": "反向代理"
+  },
+  "description": {
+    "en": "Sites on nginx, Caddy or Traefik in front of your web apps, with HTTPS, and the OWASP Core Rule Set as a web application firewall.",
+    "zh": "在网页应用前用 nginx、Caddy 或 Traefik 配置站点和 HTTPS，并以 OWASP Core Rule Set 作为 Web 应用防火墙。",
+    "zh-TW": "在網頁應用程式前用 nginx、Caddy 或 Traefik 設定網站和 HTTPS，並以 OWASP Core Rule Set 作為 Web 應用程式防火牆。"
+  },
+  "glyph": "alt_route",
+  "tone": "sky",
+  "permissions": [
+    "process",
+    "root"
+  ],
+  "keywords": [
+    "proxy",
+    "nginx",
+    "caddy",
+    "traefik",
+    "waf",
+    "firewall",
+    "https"
+  ],
+  "os": [
+    "linux"
+  ],
+  "cardSlot": "card",
+  "hosts": [
+    "app",
+    "monitor"
+  ]
+}

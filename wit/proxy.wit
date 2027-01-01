@@ -1,0 +1,19 @@
+package shy:proxy@0.1.0;
+
+interface jobs {
+  use sbm:app/types@0.1.0.{error};
+
+  /// Installs and starts nginx, Caddy or Traefik as root, streaming output.
+  install: func(server: string, acme-email: option<string>) -> result<_, error>;
+  /// Installs the ModSecurity/OWASP CRS firewall for nginx or Traefik as root.
+  install-waf: func(server: string) -> result<_, error>;
+}
+
+world proxy {
+  import sbm:app/host@0.1.0;
+  import sbm:app/shell@0.1.0;
+  import sbm:app/root@0.1.0;
+  import sbm:app/job@0.1.0;
+  export jobs;
+  export sbm:app/ui@0.1.0;
+}
