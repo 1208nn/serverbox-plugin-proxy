@@ -3,9 +3,7 @@
 pub const HOST_RUNNING_FN: &str =
     r#"host_running() { for p in $(pgrep -x "$1" 2>/dev/null); do grep -qE 'docker|containerd|libpod|kubepods|/lxc' "/proc/$p/cgroup" 2>/dev/null || return 0; done; return 1; }"#;
 
-pub fn shell_quote_unix(s: &str) -> String {
-    format!("'{}'", s.replace('\'', "'\\''"))
-}
+pub use sbm_plugin_sdk::shell::quote_unix as shell_quote_unix;
 
 /// Writes [content] to [file] (0644, through a staged file), checks it with
 /// [check] and puts the previous file back when that fails, exiting [refused].
