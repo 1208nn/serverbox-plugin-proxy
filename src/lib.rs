@@ -244,17 +244,17 @@ fn install_confirm(t: &L10n, server: &str) -> UiConfirmSpec {
         .confirm_label(t.common().install())
 }
 
-fn waf_panel(t: &L10n, prefix: &str, server: &str, title: &str) -> UiNode {
+fn waf_panel(t: &L10n, server: &str, name: &str) -> UiNode {
     let c = t.common();
-    let ready = format!("{prefix}WafReady");
-    let installable = format!("{prefix}WafInstallable");
-    let set = format!("{prefix}WafSet");
-    let mode = format!("{prefix}WafMode");
-    let paranoia = format!("{prefix}WafParanoia");
-    let exclusions = format!("{prefix}WafExclusions");
-    let events = format!("{prefix}Events");
+    let ready = format!("{server}WafReady");
+    let installable = format!("{server}WafInstallable");
+    let set = format!("{server}WafSet");
+    let mode = format!("{server}WafMode");
+    let paranoia = format!("{server}WafParanoia");
+    let exclusions = format!("{server}WafExclusions");
+    let events = format!("{server}Events");
 
-    let events_list = UiNode::item_list(format!("{prefix}_events_list"), &events, "id", "title")
+    let events_list = UiNode::item_list(format!("{server}_events_list"), &events, "id", "title")
         .subtitle_field("subtitle")
         .badge_field("badge")
         .meta_field("meta")
@@ -275,7 +275,7 @@ fn waf_panel(t: &L10n, prefix: &str, server: &str, title: &str) -> UiNode {
     let settings_nodes = vec![
         UiNode::kv_bound(t.waf_rules(), "wafCrs", true),
         UiNode::chip_group(
-            format!("{prefix}_waf_mode"),
+            format!("{server}_waf_mode"),
             vec![
                 UiOption::new("off", t.waf_off()),
                 UiOption::new("detect", t.waf_detect()),
@@ -286,18 +286,18 @@ fn waf_panel(t: &L10n, prefix: &str, server: &str, title: &str) -> UiNode {
         .bind(&mode)
         .build(),
         UiNode::select(
-            format!("{prefix}_waf_paranoia"),
+            format!("{server}_waf_paranoia"),
             (1..=4).map(|n| UiOption::new(n.to_string(), n.to_string())).collect(),
         )
         .label(t.waf_paranoia())
         .bind(&paranoia)
         .build(),
-        UiNode::input(format!("{prefix}_waf_exclusions"))
+        UiNode::input(format!("{server}_waf_exclusions"))
             .label(t.waf_exclusions())
             .placeholder(t.waf_exclusions_hint())
             .bind(&exclusions)
             .build(),
-        UiNode::button(format!("{prefix}_waf_save"), t.waf_save())
+        UiNode::button(format!("{server}_waf_save"), t.waf_save())
             .icon("save")
             .primary(true)
             .action(
@@ -311,7 +311,7 @@ fn waf_panel(t: &L10n, prefix: &str, server: &str, title: &str) -> UiNode {
             .truthy(true)
             .then(vec![
                 UiNode::text(t.waf_sites_note()).style("caption").build(),
-                UiNode::button(format!("{prefix}_waf_read"), t.waf_read())
+                UiNode::button(format!("{server}_waf_read"), t.waf_read())
                     .icon("list")
                     .action(UiActionSpec::remote("read_waf_events").with_arg("server", server))
                     .build(),
@@ -328,7 +328,7 @@ fn waf_panel(t: &L10n, prefix: &str, server: &str, title: &str) -> UiNode {
             UiNode::text(t.not_installed()).build(),
             UiNode::cond(&installable)
                 .truthy(true)
-                .then(vec![UiNode::button(format!("{prefix}_waf_install"), c.install())
+                .then(vec![UiNode::button(format!("{server}_waf_install"), c.install())
                     .icon("download")
                     .primary(true)
                     .action(
@@ -349,7 +349,7 @@ fn waf_panel(t: &L10n, prefix: &str, server: &str, title: &str) -> UiNode {
         ])
         .build()];
 
-    UiNode::card(Some(title), ready_nodes)
+    UiNode::card(Some(format!("{} · {name}", t.firewall())), ready_nodes)
 }
 
 fn site_form_sheet(t: &L10n) -> UiSheetSpec {
@@ -400,7 +400,6 @@ fn site_form_sheet(t: &L10n) -> UiSheetSpec {
         .build();
     let waf_switch = UiNode::cond("draftServer")
         .equals(json!("caddy"))
-        .then(vec![])
         .otherwise(vec![UiNode::switch("draft_waf", t.waf_site())
             .value(false)
             .bind("draftWaf")
@@ -456,8 +455,7 @@ fn build_spec(lang: Lang) -> UiSpec {
     let t = L10n(lang);
     let c = t.common();
 
-    let mut add_sheet = UiActionSpec::open_sheet("site_form");
-    for (key, value) in [
+    let draft_defaults: [(&str, Value); 11] = [
         ("draftEditing", json!("")),
         ("draftServer", json!("nginx")),
         ("draftName", json!("")),
@@ -469,8 +467,10 @@ fn build_spec(lang: Lang) -> UiSpec {
         ("draftKey", json!("")),
         ("draftMaxBody", json!("")),
         ("formError", json!("")),
-    ] {
-        add_sheet = add_sheet.with_set(key, value);
+    ];
+    let mut add_sheet = UiActionSpec::open_sheet("site_form");
+    for (key, value) in &draft_defaults {
+        add_sheet = add_sheet.with_set(*key, value.clone());
     }
 
     let nginx_card = server_card(
@@ -588,14 +588,14 @@ fn build_spec(lang: Lang) -> UiSpec {
                 .equals(json!("nginx"))
                 .then(vec![UiNode::cond("nginxInstalled")
                     .truthy(true)
-                    .then(vec![waf_panel(&t, "nginx", "nginx", &format!("{} · nginx", t.firewall()))])
+                    .then(vec![waf_panel(&t, "nginx", "nginx")])
                     .build()])
                 .build(),
             UiNode::cond("tab")
                 .equals(json!("traefik"))
                 .then(vec![UiNode::cond("traefikInstalled")
                     .truthy(true)
-                    .then(vec![waf_panel(&t, "traefik", "traefik", &format!("{} · Traefik", t.firewall()))])
+                    .then(vec![waf_panel(&t, "traefik", "Traefik")])
                     .build()])
                 .build(),
         ],
@@ -621,7 +621,7 @@ fn build_spec(lang: Lang) -> UiSpec {
         UiActionSpec::remote("install_traefik").with_send_keys(["traefikEmail"]),
     );
 
-    UiSpec::new(server_body)
+    let mut spec = UiSpec::new(server_body)
         .derived(UiDerived::new("tabSites", "managedSites").op(
             UiDerivedOp::filter_eq("server").with_value_key("tab"),
         ))
@@ -632,42 +632,11 @@ fn build_spec(lang: Lang) -> UiSpec {
         .state("tab", json!("nginx"))
         .state("loaded", json!(false))
         .state("error", json!(""))
-        .state("nginxInstalled", json!(false))
-        .state("nginxState", json!(t.not_installed()))
-        .state("caddyInstalled", json!(false))
-        .state("caddyState", json!(t.not_installed()))
-        .state("traefikInstalled", json!(false))
-        .state("traefikState", json!(t.not_installed()))
         .state("traefikWritable", json!(false))
         .state("traefikResolver", json!(false))
         .state("managedSites", json!([]))
         .state("otherSites", json!([]))
         .state("wafCrs", json!("OWASP CRS"))
-        .state("nginxWafReady", json!(false))
-        .state("nginxWafInstallable", json!(false))
-        .state("nginxWafSet", json!(false))
-        .state("nginxWafMode", json!("detect"))
-        .state("nginxWafParanoia", json!("1"))
-        .state("nginxWafExclusions", json!(""))
-        .state("traefikWafReady", json!(false))
-        .state("traefikWafInstallable", json!(false))
-        .state("traefikWafSet", json!(false))
-        .state("traefikWafMode", json!("detect"))
-        .state("traefikWafParanoia", json!("1"))
-        .state("traefikWafExclusions", json!(""))
-        .state("nginxEvents", json!([]))
-        .state("traefikEvents", json!([]))
-        .state("draftServer", json!("nginx"))
-        .state("draftEditing", json!(""))
-        .state("draftName", json!(""))
-        .state("draftDomains", json!(""))
-        .state("draftUpstream", json!("http://127.0.0.1:"))
-        .state("draftTls", json!(false))
-        .state("draftWaf", json!(false))
-        .state("draftCert", json!(""))
-        .state("draftKey", json!(""))
-        .state("draftMaxBody", json!(""))
-        .state("formError", json!(""))
         .state("traefikEmail", json!(""))
         .sheet("site_form", site_form_sheet(&t))
         .sheet("traefik_install", traefik_sheet)
@@ -679,7 +648,29 @@ fn build_spec(lang: Lang) -> UiSpec {
             "refresh",
             UiActionSpec::remote("refresh"),
         ))
-        .fab(UiFabSpec::new(t.add_site(), "add", add_sheet))
+        .fab(UiFabSpec::new(t.add_site(), "add", add_sheet));
+    for server in ["nginx", "caddy", "traefik"] {
+        spec = spec
+            .state(format!("{server}Installed"), json!(false))
+            .state(format!("{server}State"), json!(t.not_installed()));
+    }
+    for server in ["nginx", "traefik"] {
+        for (suffix, value) in [
+            ("WafReady", json!(false)),
+            ("WafInstallable", json!(false)),
+            ("WafSet", json!(false)),
+            ("WafMode", json!("detect")),
+            ("WafParanoia", json!("1")),
+            ("WafExclusions", json!("")),
+            ("Events", json!([])),
+        ] {
+            spec = spec.state(format!("{server}{suffix}"), value);
+        }
+    }
+    for (key, value) in &draft_defaults {
+        spec = spec.state(*key, value.clone());
+    }
+    spec
 }
 
 // ---------------------------------------------------------------------------
