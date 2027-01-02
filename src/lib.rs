@@ -18,8 +18,8 @@ use waf as wf;
 use px::{ProxyView, Server};
 use sbm_plugin_sdk::i18n::Lang;
 use sbm_plugin_sdk::{
-    UiActionResult, UiActionSpec, UiConfirmSpec, UiFabSpec, UiHeaderAction, UiItemMenuAction,
-    UiNode, UiOption, UiSheetSpec, UiSpec, UiTone,
+    UiActionResult, UiActionSpec, UiConfirmSpec, UiDerived, UiDerivedOp, UiFabSpec, UiHeaderAction,
+    UiItemMenuAction, UiNode, UiOption, UiSheetSpec, UiSpec, UiTone,
 };
 use serde_json::{Value, json};
 use wf::{Event, Mode, ServerWaf, WafView};
@@ -45,7 +45,7 @@ fn status_text(installed: bool, active: bool, version: Option<&str>, t: &L10n) -
     }
 }
 
-fn site_rows(view: &ProxyView, t: &L10n) -> (Vec<Value>, Vec<Value>, usize) {
+fn site_rows(view: &ProxyView, t: &L10n) -> (Vec<Value>, Vec<Value>) {
     let c = t.common();
     let mut managed = Vec::new();
     let mut other = Vec::new();
@@ -97,8 +97,7 @@ fn site_rows(view: &ProxyView, t: &L10n) -> (Vec<Value>, Vec<Value>, usize) {
             }
         }
     }
-    let count = managed.len();
-    (managed, other, count)
+    (managed, other)
 }
 
 fn mode_str(mode: Mode) -> &'static str {
@@ -139,10 +138,9 @@ fn patch_from(t: &L10n, view: &ProxyView, waf: &WafView) -> UiActionResult {
             res.patch.insert("traefikResolver".into(), json!(sv.tls_resolver));
         }
     }
-    let (managed, other, count) = site_rows(view, t);
+    let (managed, other) = site_rows(view, t);
     res.patch.insert("managedSites".into(), json!(managed));
     res.patch.insert("otherSites".into(), json!(other));
-    res.patch.insert("siteCount".into(), json!(count));
     res.patch
         .insert("wafCrs".into(), json!(waf.crs.clone().unwrap_or_else(|| "OWASP CRS".into())));
     apply_waf_fields(&mut res, "nginx", &waf.nginx);
@@ -475,6 +473,41 @@ fn build_spec(lang: Lang) -> UiSpec {
         add_sheet = add_sheet.with_set(key, value);
     }
 
+    let nginx_card = server_card(
+        &t,
+        "nginx",
+        "nginxInstalled",
+        "nginxState",
+        UiActionSpec::remote("start_install")
+            .with_arg("server", "nginx")
+            .with_confirm(install_confirm(&t, "nginx")),
+        vec![],
+    );
+    let caddy_card = server_card(
+        &t,
+        "Caddy",
+        "caddyInstalled",
+        "caddyState",
+        UiActionSpec::remote("start_install")
+            .with_arg("server", "caddy")
+            .with_confirm(install_confirm(&t, "Caddy")),
+        vec![],
+    );
+    let traefik_card = server_card(
+        &t,
+        "Traefik",
+        "traefikInstalled",
+        "traefikState",
+        UiActionSpec::open_sheet("traefik_install").with_set("traefikEmail", ""),
+        vec![UiNode::cond("traefikInstalled")
+            .truthy(true)
+            .then(vec![UiNode::cond("traefikWritable")
+                .truthy(false)
+                .then(vec![UiNode::text(t.not_writable()).tone(UiTone::Warning).build()])
+                .build()])
+            .build()],
+    );
+
     let server_body = UiNode::column(
         10.0,
         vec![
@@ -491,43 +524,21 @@ fn build_spec(lang: Lang) -> UiSpec {
                 .truthy(false)
                 .then(vec![UiNode::text(t.loading()).style("caption").build()])
                 .build(),
-            UiNode::section_header(t.servers()),
-            server_card(
-                &t,
-                "nginx",
-                "nginxInstalled",
-                "nginxState",
-                UiActionSpec::remote("start_install")
-                    .with_arg("server", "nginx")
-                    .with_confirm(install_confirm(&t, "nginx")),
-                vec![],
-            ),
-            server_card(
-                &t,
-                "Caddy",
-                "caddyInstalled",
-                "caddyState",
-                UiActionSpec::remote("start_install")
-                    .with_arg("server", "caddy")
-                    .with_confirm(install_confirm(&t, "Caddy")),
-                vec![],
-            ),
-            server_card(
-                &t,
-                "Traefik",
-                "traefikInstalled",
-                "traefikState",
-                UiActionSpec::open_sheet("traefik_install").with_set("traefikEmail", ""),
-                vec![UiNode::cond("traefikInstalled")
-                    .truthy(true)
-                    .then(vec![UiNode::cond("traefikWritable")
-                        .truthy(false)
-                        .then(vec![UiNode::text(t.not_writable()).tone(UiTone::Warning).build()])
-                        .build()])
-                    .build()],
-            ),
-            UiNode::section_header_bound(t.managed_sites(), "siteCount"),
-            UiNode::item_list("managed_sites", "managedSites", "id", "title")
+            UiNode::tabs(
+                "tab",
+                vec![
+                    UiOption::new("nginx", "nginx"),
+                    UiOption::new("caddy", "Caddy"),
+                    UiOption::new("traefik", "Traefik"),
+                ],
+            )
+            .selected("nginx")
+            .build(),
+            UiNode::cond("tab").equals(json!("nginx")).then(vec![nginx_card]).build(),
+            UiNode::cond("tab").equals(json!("caddy")).then(vec![caddy_card]).build(),
+            UiNode::cond("tab").equals(json!("traefik")).then(vec![traefik_card]).build(),
+            UiNode::section_header_bound(t.managed_sites(), "tabSiteCount"),
+            UiNode::item_list("managed_sites", "tabSites", "id", "title")
                 .subtitle_field("subtitle")
                 .subtitle_monospace(true)
                 .badge_field("badge")
@@ -565,7 +576,7 @@ fn build_spec(lang: Lang) -> UiSpec {
                 .empty_icon("alt_route")
                 .build(),
             UiNode::section_header(t.other_sites()),
-            UiNode::item_list("other_sites", "otherSites", "id", "title")
+            UiNode::item_list("other_sites", "tabOther", "id", "title")
                 .subtitle_field("subtitle")
                 .subtitle_monospace(true)
                 .badge_field("badge")
@@ -573,14 +584,19 @@ fn build_spec(lang: Lang) -> UiSpec {
                 .empty_text(t.no_other_sites())
                 .empty_icon("language")
                 .build(),
-            UiNode::section_header(t.firewall()),
-            UiNode::cond("nginxInstalled")
-                .truthy(true)
-                .then(vec![waf_panel(&t, "nginx", "nginx", &format!("{} · nginx", t.firewall()))])
+            UiNode::cond("tab")
+                .equals(json!("nginx"))
+                .then(vec![UiNode::cond("nginxInstalled")
+                    .truthy(true)
+                    .then(vec![waf_panel(&t, "nginx", "nginx", &format!("{} · nginx", t.firewall()))])
+                    .build()])
                 .build(),
-            UiNode::cond("traefikInstalled")
-                .truthy(true)
-                .then(vec![waf_panel(&t, "traefik", "traefik", &format!("{} · Traefik", t.firewall()))])
+            UiNode::cond("tab")
+                .equals(json!("traefik"))
+                .then(vec![UiNode::cond("traefikInstalled")
+                    .truthy(true)
+                    .then(vec![waf_panel(&t, "traefik", "traefik", &format!("{} · Traefik", t.firewall()))])
+                    .build()])
                 .build(),
         ],
     );
@@ -606,6 +622,14 @@ fn build_spec(lang: Lang) -> UiSpec {
     );
 
     UiSpec::new(server_body)
+        .derived(UiDerived::new("tabSites", "managedSites").op(
+            UiDerivedOp::filter_eq("server").with_value_key("tab"),
+        ))
+        .derived(UiDerived::new("tabOther", "otherSites").op(
+            UiDerivedOp::filter_eq("meta").with_value_key("tab"),
+        ))
+        .derived(UiDerived::new("tabSiteCount", "tabSites").op(UiDerivedOp::count()))
+        .state("tab", json!("nginx"))
         .state("loaded", json!(false))
         .state("error", json!(""))
         .state("nginxInstalled", json!(false))
@@ -618,7 +642,6 @@ fn build_spec(lang: Lang) -> UiSpec {
         .state("traefikResolver", json!(false))
         .state("managedSites", json!([]))
         .state("otherSites", json!([]))
-        .state("siteCount", json!(0))
         .state("wafCrs", json!("OWASP CRS"))
         .state("nginxWafReady", json!(false))
         .state("nginxWafInstallable", json!(false))
@@ -1171,9 +1194,9 @@ mod tests {
         let encoded = spec.to_json().unwrap();
         let decoded: UiSpec = serde_json::from_str(&encoded).unwrap();
         assert_eq!(decoded, spec);
-        assert!(build_spec(Lang::En).to_json().unwrap().contains("Servers"));
-        assert!(build_spec(Lang::Zh).to_json().unwrap().contains("反向代理服务"));
-        assert!(build_spec(Lang::ZhTw).to_json().unwrap().contains("反向代理服務"));
+        assert!(build_spec(Lang::En).to_json().unwrap().contains("ServerBox sites"));
+        assert!(build_spec(Lang::Zh).to_json().unwrap().contains("ServerBox 站点"));
+        assert!(build_spec(Lang::ZhTw).to_json().unwrap().contains("ServerBox 站點"));
         let state = serde_json::to_value(&spec).unwrap();
         assert!(state["initialState"].as_object().unwrap().len() <= 64);
     }
