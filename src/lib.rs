@@ -697,7 +697,8 @@ fn build_card(t: &L10n, view: Option<&ProxyView>) -> UiNode {
                 .build()
         })
         .collect();
-    UiNode::card(Some(t.card()), children)
+    // The host frames `ui.card` in a card of its own.
+    UiNode::column(6.0, children)
 }
 
 #[cfg(target_arch = "wasm32")]

@@ -1,25 +1,6 @@
 # Localization catalog for `shy.proxy`.
 # Loaded at compile time by `sbm_plugin_sdk::define_l10n!("l10n.toml")`.
 
-[card]
-en = "Reverse proxy"
-zh = "反向代理"
-zh-TW = "反向代理"
-az = "Əks proxy"
-de = "Reverse-Proxy"
-es = "Proxy inverso"
-fa = "پراکسی معکوس"
-fr = "Proxy inverse"
-id = "Proxy terbalik"
-it = "Proxy inverso"
-ja = "リバースプロキシ"
-ko = "리버스 프록시"
-nl = "Reverse proxy"
-pt = "Proxy reverso"
-ru = "Обратный прокси"
-tr = "Ters proxy"
-uk = "Зворотний проксі"
-
 [managed_sites]
 en = "ServerBox sites"
 zh = "ServerBox 站点"
